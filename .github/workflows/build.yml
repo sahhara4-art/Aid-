@@ -18,10 +18,11 @@ jobs:
         unzip -q *.zip -d temp_project || true
         cp -r temp_project/*/* ./ || cp -r temp_project/* ./ || true
 
-    - name: Fix Google Services Package Name
+    - name: Fix Google Services & POI CellStyle
       run: |
         python3 - << 'EOF'
-        import glob, json
+        import glob, json, re
+
         for path in glob.glob("**/google-services.json", recursive=True):
             try:
                 with open(path, "r", encoding="utf-8") as f:
@@ -45,6 +46,23 @@ jobs:
                 print("Updated:", path)
             except Exception as e:
                 print("Skipped:", path, e)
+
+        for path in glob.glob("**/CampResidentsImporter.kt", recursive=True):
+            with open(path, "r", encoding="utf-8") as f:
+                lines = f.readlines()
+            new_lines = []
+            count = 0
+            for line in lines:
+                updated, n = re.subn(
+                    r'(?<!\bval\s)(?<!\bvar\s)\bcellStyle\s*=\s*([^;\n/]+?)(\s*(?://.*)?)?$',
+                    r'setCellStyle(\1)\2',
+                    line
+                )
+                count += n
+                new_lines.append(updated)
+            with open(path, "w", encoding="utf-8") as f:
+                f.writelines(new_lines)
+            print(f"Fixed {count} cellStyle lines in {path}")
         EOF
 
     - name: Setup Java 17
