@@ -18,6 +18,35 @@ jobs:
         unzip -q *.zip -d temp_project || true
         cp -r temp_project/*/* ./ || cp -r temp_project/* ./ || true
 
+    - name: Fix Google Services Package Name
+      run: |
+        python3 - << 'EOF'
+        import glob, json
+        for path in glob.glob("**/google-services.json", recursive=True):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                clients = data.get("client", [])
+                if not clients:
+                    data["client"] = [{
+                        "client_info": {
+                            "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                            "android_client_info": {
+                                "package_name": "com.humanitarian.aidmanagement"
+                            }
+                        },
+                        "api_key": [{"current_key": "AIzaSyDummyKeyForBuildOnly00000000000"}]
+                    }]
+                else:
+                    for c in clients:
+                        c.setdefault("client_info", {}).setdefault("android_client_info", {})["package_name"] = "com.humanitarian.aidmanagement"
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2)
+                print("Updated:", path)
+            except Exception as e:
+                print("Skipped:", path, e)
+        EOF
+
     - name: Setup Java 17
       uses: actions/setup-java@v4
       with:
